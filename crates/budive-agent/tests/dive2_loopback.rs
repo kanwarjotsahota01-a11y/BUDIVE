@@ -632,7 +632,11 @@ async fn offline_first_turn_retries_and_recovers_without_desktop_actions() {
     assert!(out.success, "{}", out.summary);
     server.await.unwrap();
     let run = traces.get_run(&out.run_id).unwrap();
-    assert_eq!(run.events.iter().filter(|e| e.title == "Offline retry").count(), 1);
+    assert_eq!(
+        run.events.iter().filter(|e| e.kind == TraceEventKind::StatusUpdate && e.title == "Network retry").count(),
+        1,
+        "the failed first request must record exactly one network retry"
+    );
     assert!(!run.events.iter().any(|e| e.kind == TraceEventKind::ToolCall));
     assert!(harness.status().offline_retry.is_none());
 }
