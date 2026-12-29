@@ -132,10 +132,12 @@ Open the companion timeline to inspect the utterance, steering updates, UI snaps
 
 ## Install on Windows x64
 
-1. Build **BUDIVE-Setup.exe** [from source](#developer-quick-start). Quit any earlier instance first, from the tray icon if its window is closed.
+1. Download **BUDIVE-Setup.exe** from [GitHub Releases](https://github.com/kanwarjotsahota01-a11y/BUDIVE/releases), or build it [from source](#developer-quick-start). Quit any earlier instance first, from the tray icon if its window is closed.
 2. Open the installer. It copies the app to `%LOCALAPPDATA%\Programs\BUDIVE`, adds **BUDIVE** to Start and opens the welcome screen. The installed app runs without a Rust toolchain.
 3. Choose **Install voice** or continue with text. The default voice pack includes **Cohere Transcribe 2 Nano (Q4_K_M, 14 languages)** (with **Moonshine Medium**, **GigaAM v4**, **Qwen3-ASR**, **Whisper Small (Urdu, Pakistan)** and **Parakeet Ultra** also selectable in **Settings → Voice**) and **Silero VAD** to detect when you start and stop speaking. The installer verifies SHA-256 hashes for models, transcribe.cpp and ONNX Runtime before installing them in `%LOCALAPPDATA%\BUDIVE-Computer\voice-0.6`.
 4. Choose one provider and sign in using its own interface. Onboarding offers Codex and Antigravity. **Settings → Providers** also offers Claude Code, OpenCode and setup guides for other tools. The install buttons use Windows Package Manager and accept its package and source agreements. Windows may ask to approve runtime dependencies. If WinGet is missing, install Microsoft App Installer when prompted, then retry. For direct API access, enter your key in **Model** and select a matching model. Keys are saved in the local configuration file.
+
+For an installer-free option, download **BUDIVE-Portable-x64.zip**, extract the entire archive and launch `budive.exe`. It uses the same per-user Windows AppData settings and model directories as the installed app. Verify the release's **SHA256SUMS-Windows.txt**; voice models and provider credentials are configured separately.
 
 Speech recognition runs locally. Model-based commands send the transcript, relevant screen context and requested screenshots to the selected provider. Only use the app on content you are comfortable sharing. The installer is unsigned.
 
