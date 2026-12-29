@@ -225,15 +225,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "buadive-agent"
+name = "budive-agent"
 version = "5.0.0"
 dependencies = [
  "anyhow",
- "buadive-core",
- "buadive-cursor",
- "buadive-providers",
- "buadive-uia",
- "buadive-voice",
+ "budive-core",
+ "budive-cursor",
+ "budive-providers",
+ "budive-uia",
+ "budive-voice",
  "chrono",
  "cozy-chess",
  "objc2",
@@ -249,18 +249,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "buadive-app"
+name = "budive-app"
 version = "5.0.0"
 dependencies = [
  "anyhow",
  "arboard",
  "base64 0.22.1",
- "buadive-agent",
- "buadive-core",
- "buadive-cursor",
- "buadive-providers",
- "buadive-uia",
- "buadive-voice",
+ "budive-agent",
+ "budive-core",
+ "budive-cursor",
+ "budive-providers",
+ "budive-uia",
+ "budive-voice",
  "chrono",
  "clap",
  "fontdue",
@@ -290,7 +290,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "buadive-core"
+name = "budive-core"
 version = "5.0.0"
 dependencies = [
  "anyhow",
@@ -305,15 +305,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "buadive-cursor"
+name = "budive-cursor"
 version = "5.0.0"
 dependencies = [
  "anyhow",
  "arboard",
  "base64 0.22.1",
  "block2",
- "buadive-core",
- "buadive-uia",
+ "budive-core",
+ "budive-uia",
  "dispatch2",
  "fontdue",
  "image",
@@ -339,12 +339,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "buadive-providers"
+name = "budive-providers"
 version = "5.0.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
- "buadive-core",
+ "budive-core",
  "parking_lot",
  "reqwest",
  "serde",
@@ -356,11 +356,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "buadive-uia"
+name = "budive-uia"
 version = "5.0.0"
 dependencies = [
  "anyhow",
- "buadive-core",
+ "budive-core",
  "chrono",
  "objc2",
  "objc2-app-kit",
@@ -379,12 +379,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "buadive-voice"
+name = "budive-voice"
 version = "5.0.0"
 dependencies = [
  "anyhow",
  "block2",
- "buadive-core",
+ "budive-core",
  "coreaudio-rs",
  "cpal",
  "libloading 0.8.9",

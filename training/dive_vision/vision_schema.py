@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
-# Byte-identical to `crates/buadive-providers/src/ril.rs`!
+# Byte-identical to `crates/budive-providers/src/ril.rs`!
 DOM_RIL_SYSTEM = (
     "RIL desktop reflex. Emit ONLY one «...» command. Never think or explain.\n"
     'Verbs: click!id|x,y | dbl!id | rclick!id | toggle!id | select!id | annotate!id|x,y | '
@@ -41,15 +41,15 @@ STREAM_RIL_SYSTEM = (
     'noop! | stop! | escalate!plan,"why" | done!"msg"'
 )
 
-# Byte-identical to `crates/buadive-providers/src/onejev.rs`!
+# Byte-identical to `crates/budive-providers/src/onejev.rs`!
 ONEJEV_SYSTEM = (
     "Apply the question to the state. Choose exactly one of the listed options. "
     "Respond with only its uppercase letter, with no explanation or reasoning."
 )
 
-# Byte-identical to `crates/buadive-providers/src/onejev.rs::LIVE_EYES_SYSTEM_PROMPT`!
+# Byte-identical to `crates/budive-providers/src/onejev.rs::LIVE_EYES_SYSTEM_PROMPT`!
 LIVE_EYES_SYSTEM = (
-    "You are BUA Dive's fast local visual observer. "
+    "You are BUDIVE's fast local visual observer. "
     "Describe the live desktop screen in ONE concise factual line (<=35 words, no markdown, no reasoning): "
     "VIEW: <active page/app/view> | VISIBLE: <key visual controls, overlays, modals, canvases, or badges> | "
     "STATE: <ready|loading|popup|blocked>."

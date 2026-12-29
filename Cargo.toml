@@ -1,13 +1,13 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/buadive-core",
-    "crates/buadive-uia",
-    "crates/buadive-cursor",
-    "crates/buadive-providers",
-    "crates/buadive-voice",
-    "crates/buadive-agent",
-    "crates/buadive-app",
+    "crates/budive-core",
+    "crates/budive-uia",
+    "crates/budive-cursor",
+    "crates/budive-providers",
+    "crates/budive-voice",
+    "crates/budive-agent",
+    "crates/budive-app",
 ]
 
 [workspace.package]
@@ -73,12 +73,12 @@ objc2-screen-capture-kit = "0.3"
 block2 = "0.6"
 dispatch2 = "0.3"
 
-buadive-core = { path = "crates/buadive-core" }
-buadive-uia = { path = "crates/buadive-uia" }
-buadive-cursor = { path = "crates/buadive-cursor" }
-buadive-providers = { path = "crates/buadive-providers" }
-buadive-voice = { path = "crates/buadive-voice" }
-buadive-agent = { path = "crates/buadive-agent" }
+budive-core = { path = "crates/budive-core" }
+budive-uia = { path = "crates/budive-uia" }
+budive-cursor = { path = "crates/budive-cursor" }
+budive-providers = { path = "crates/budive-providers" }
+budive-voice = { path = "crates/budive-voice" }
+budive-agent = { path = "crates/budive-agent" }
 
 [profile.release]
 opt-level = 3

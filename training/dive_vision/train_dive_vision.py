@@ -2,7 +2,7 @@
 
 Initialized from Apache-2.0 `OmniJev/OneJev-0.8B` (Qwen3_5ForConditionalGeneration):
 - Trains at FULL 768-vision-token resolution (`max_pixels = 768 * 32 * 32 = 786,432` px), matching
-  `crates/buadive-providers/src/onejev.rs` (`--image-max-tokens 768`) 1:1!
+  `crates/budive-providers/src/onejev.rs` (`--image-max-tokens 768`) 1:1!
 - Unfreezes the full ViT vision encoder on A100/L4 BF16 with differential LR (`ViT = 0.35 * lr`,
   `merger + LM = 1.0 * lr`) so spatial patch features learn crisp small-text OCR & exact pixel coords!
 - Exact masked lm_head cross-entropy strictly on assistant completion tokens (`label != -100`) +
@@ -321,7 +321,7 @@ def eval_foveated_2stage_items(
     eos_ids: list[int],
     crop_side: int = 448,
 ) -> dict[str, Any]:
-    """Exact mirror of `crates/buadive-agent/src/executor.rs::ground_visual_foveated`:
+    """Exact mirror of `crates/budive-agent/src/executor.rs::ground_visual_foveated`:
     Stage 1: 480p (`max_edge=896`) -> coarse `(cx, cy)`
     Stage 2: 1:1 native `448x448` crop centered on `(cx, cy)` -> refined `(fx, fy)` mapped back to full image!
     """

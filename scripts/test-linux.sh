@@ -21,13 +21,13 @@ trap cleanup EXIT
 cargo test --locked --workspace
 target/debug/examples/dive4_fixture_bench "$temp/dive4-warm.jsonl"
 target/debug/examples/dive4_check "$temp/dive4-warm.jsonl"
-cargo test --locked -p buadive-agent --test dive2_loopback -- --ignored --nocapture --test-threads=1
-export APPDATA="$temp/buadive-test-interruptions" BUADIVE_TEST_EXE="$PWD/target/debug/buadive"
+cargo test --locked -p budive-agent --test dive2_loopback -- --ignored --nocapture --test-threads=1
+export APPDATA="$temp/budive-test-interruptions" BUDIVE_TEST_EXE="$PWD/target/debug/budive"
 mkdir -p "$APPDATA"
-cargo test --locked -p buadive-agent --test interruptions -- --ignored
-target/debug/buadive arena --trials 20 --live
+cargo test --locked -p budive-agent --test interruptions -- --ignored
+target/debug/budive arena --trials 20 --live
 export BUA_SANDBOX="$temp/fixture.json"
-target/debug/buadive sandbox-window --state-file "$BUA_SANDBOX" &
+target/debug/budive sandbox-window --state-file "$BUA_SANDBOX" &
 fixture=$!
 sleep 1
 cargo test --locked --workspace isolated_desktop_input_and_capture -- --ignored

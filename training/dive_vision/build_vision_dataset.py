@@ -156,7 +156,7 @@ def make_onejev_row(
     gold_letter: str,
     images: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Formats BYTE-IDENTICAL `crates/buadive-providers/src/onejev.rs::render_question` prompt!
+    """Formats BYTE-IDENTICAL `crates/budive-providers/src/onejev.rs::render_question` prompt!
     Each option is `(letter, label, desc)` -> `A. yes: ...` + `Answer with one letter: A, B.`
     """
     state_json = json.dumps(state_obj, indent=2, ensure_ascii=False)
@@ -190,7 +190,7 @@ def make_live_eyes_row(
     state: str,
     img_rel: str,
 ) -> dict[str, Any]:
-    """Formats BYTE-IDENTICAL `crates/buadive-providers/src/onejev.rs::build_live_eyes_prompt`!"""
+    """Formats BYTE-IDENTICAL `crates/budive-providers/src/onejev.rs::build_live_eyes_prompt`!"""
     assert state in ("ready", "loading", "popup", "blocked"), state
     short_win = " ".join(win_title.split())[:64]
     short_goal = " ".join(goal_hint.split())[:80]
@@ -213,7 +213,7 @@ def make_live_eyes_row(
 
 def build_real_trace_hardening_rows(rng: random.Random, n: int = 1600) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    repos = ["BUADive", "OpenBUA", "LocalJarvis", "FlashCUA", "SkydiveRS", "RuneUI"]
+    repos = ["BUDIVE", "OpenBUA", "LocalJarvis", "FlashCUA", "SkydiveRS", "RuneUI"]
     owners = ["AliSharjeell", "vercel", "ggml-org", "openai", "anthropics"]
     channels = ["MrBeast", "MKBHD", "Fireship", "Veritasium", "3Blue1Brown", "LinusTechTips"]
     apps = ["Docs", "Notepad", "WhatsApp", "Slack", "Notion"]
@@ -962,7 +962,7 @@ def render_github_480p_scene(
     img = Image.new("RGB", (w, h), bg)
     d = ImageDraw.Draw(img)
     owner = rng.choice(["AliSharjeell", "ggml-org", "openai", "rust-lang", "vercel"])
-    repo = rng.choice(["BUADive", "llama.cpp", "OpenBUA", "rune", "next.js"])
+    repo = rng.choice(["BUDIVE", "llama.cpp", "OpenBUA", "rune", "next.js"])
     stars = rng.choice([12, 87, 613, 1420, 9840, 42100])
     forks = rng.choice([4, 19, 68, 340, 2100])
     issues_n = rng.choice([3, 7, 14, 42, 128])

@@ -1,4 +1,4 @@
-name: Build BUA Dive for Linux
+name: Build BUDIVE for Linux
 
 on:
   workflow_dispatch:
@@ -27,12 +27,12 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          cargo build --release --locked -p buadive-app
+          cargo build --release --locked -p budive-app
           test "$(uname -m)" = "$ARCH"
-          target/release/buadive --version
-          cp target/release/buadive "BUA-Dive-Linux-$ARCH"
+          target/release/budive --version
+          cp target/release/budive "BUDIVE-Linux-$ARCH"
       - uses: actions/upload-artifact@v4
         with:
-          name: BUA-Dive-Linux-${{ matrix.arch }}
-          path: BUA-Dive-Linux-${{ matrix.arch }}
+          name: BUDIVE-Linux-${{ matrix.arch }}
+          path: BUDIVE-Linux-${{ matrix.arch }}
           if-no-files-found: error

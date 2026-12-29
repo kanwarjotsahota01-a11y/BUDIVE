@@ -1,9 +1,9 @@
-# Adds the Mac app to the release that "Publish BUA Dive" just made. It runs afterwards, so a failed
+# Adds the Mac app to the release that "Publish BUDIVE" just made. It runs afterwards, so a failed
 # Mac build never blocks a Windows release. Run it by hand to retry for the latest release.
-name: Publish BUA Dive for macOS
+name: Publish BUDIVE for macOS
 on:
   workflow_run:
-    workflows: [Publish BUA Dive for Windows]
+    workflows: [Publish BUDIVE for Windows]
     types: [completed]
   workflow_dispatch:
 
@@ -36,14 +36,14 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           ./scripts/package-mac.sh
-          [ "v$(./target/release/buadive --version | cut -d' ' -f2)" = "$TAG" ]
+          [ "v$(./target/release/budive --version | cut -d' ' -f2)" = "$TAG" ]
       - uses: actions/upload-artifact@v4
         with:
           name: mac-app
           if-no-files-found: error
           path: |
-            target/release/BUA-Dive-macOS-arm64.zip
-            target/release/BUA-Dive-macOS-arm64.dmg
+            target/release/BUDIVE-macOS-arm64.zip
+            target/release/BUDIVE-macOS-arm64.dmg
 
   publish:
     needs: build
@@ -58,4 +58,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
-        run: gh release upload "$TAG" BUA-Dive-macOS-arm64.zip BUA-Dive-macOS-arm64.dmg --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" BUDIVE-macOS-arm64.zip BUDIVE-macOS-arm64.dmg --clobber --repo "$GITHUB_REPOSITORY"

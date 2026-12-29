@@ -25,7 +25,7 @@ jobs:
       - name: Test workspace
         run: cargo test --locked --workspace
       - name: Run Dive Arena replay gates
-        run: cargo run --locked -p buadive-app --bin buadive -- arena --trials 20
+        run: cargo run --locked -p budive-app --bin budive -- arena --trials 20
 
   test-macos:
     name: Test macOS (Apple Silicon)
@@ -38,7 +38,7 @@ jobs:
         id: mac
         shell: bash
         run: |
-          if [ -f crates/buadive-app/src/package/macos.rs ] && ! grep -q 'windows-msvc' rust-toolchain.toml; then
+          if [ -f crates/budive-app/src/package/macos.rs ] && ! grep -q 'windows-msvc' rust-toolchain.toml; then
             echo "supported=true" >> "$GITHUB_OUTPUT"
           else
             echo "supported=false" >> "$GITHUB_OUTPUT"
@@ -49,7 +49,7 @@ jobs:
         run: cargo test --locked --workspace
       - name: Run Dive Arena replay gates
         if: steps.mac.outputs.supported == 'true'
-        run: cargo run --locked -p buadive-app --bin buadive -- arena --trials 20
+        run: cargo run --locked -p budive-app --bin budive -- arena --trials 20
 
   test-linux:
     name: Test Linux (X11 and AT-SPI)
@@ -70,5 +70,5 @@ jobs:
         run: |
           ln -s /usr/bin/python3 "$RUNNER_TEMP/python3"
           export PATH="$RUNNER_TEMP:$PATH"
-          cargo build --locked -p buadive-app
+          cargo build --locked -p budive-app
           dbus-run-session -- xvfb-run -a bash scripts/test-linux.sh
