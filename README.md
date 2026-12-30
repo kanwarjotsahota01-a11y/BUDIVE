@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/cursor.png" alt="BUDIVE cursor" width="96" />
+<img src="assets/budive-banner.png" alt="BUDIVE — Your voice. Your AI. Your computer. Built in Rust." width="100%" />
 
 # BUDIVE
 
