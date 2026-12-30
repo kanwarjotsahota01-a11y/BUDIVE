@@ -54,6 +54,13 @@ Free Gemini keys have small limits for each model, shown in [AI Studio](https://
 
 If OpenCode sign-in exits with code 1, open a terminal and run `opencode auth login`. Choose an integration and complete its prompts, then select **Refresh models** in BUDIVE. If the picker stalls and `opencode auth login --help` lists `--standalone`, try `opencode auth login --standalone` to bypass the background service. The app selects this mode automatically when available.
 
+## Punjabi voice and local PC AI
+
+- Open **Settings → Voice**, choose **Whisper Small**, then select **Punjabi** (or Urdu, Hindi or English). Download the model if it is not already installed. Recognition stays on the PC; Punjabi uses Whisper's `pa` language tag. The existing Urdu model file is reused (about 185 MiB).
+- Try "ਯੂਟਿਊਬ ਖੋਲ੍ਹੋ" (open YouTube), "ਕੈਲਕੁਲੇਟਰ ਖੋਲ੍ਹੋ" (open Calculator), or "ਰੁਕੋ" (stop). Common exact Gurmukhi and Roman Punjabi commands have local routes; longer requests go to your configured model. Recognition accuracy, code-switching and microphone quality vary.
+- For local AI, install [Ollama](https://ollama.com/download) on your PC and run `ollama pull qwen2.5vl:3b` in PowerShell. In **Settings → Model**, choose the OpenAI-compatible provider and **Ollama (Local)**. Select **Fast local vision (3B)**, or set the installed model identifier manually, and choose **Test connection**. The loopback endpoint needs no API key and does not use your cloud key. Only local model requests are sent to this endpoint; no paid-provider fallback is performed by this setting.
+- A local model has no hosted API quota, but takes RAM/VRAM and time. The 3B vision model is a starting point for 4 GB VRAM laptops, not a guaranteed speed or accuracy target. Existing Codex/Claude/Gemini access still follows the respective provider's limits. Switch back to a connected provider for larger or more difficult tasks.
+
 ## Check your connection
 
 Settings shows the email reported by Antigravity for the selected account. After switching accounts, allow a few seconds for the CLI to confirm the change. The notch shows a short plan while a task runs. The timeline keeps the plan with the actions it led to.
@@ -134,7 +141,7 @@ Open the companion timeline to inspect the utterance, steering updates, UI snaps
 
 1. Download **BUDIVE-Setup.exe** from [GitHub Releases](https://github.com/kanwarjotsahota01-a11y/BUDIVE/releases), or build it [from source](#developer-quick-start). Quit any earlier instance first, from the tray icon if its window is closed.
 2. Open the installer. It copies the app to `%LOCALAPPDATA%\Programs\BUDIVE`, adds **BUDIVE** to Start and opens the welcome screen. The installed app runs without a Rust toolchain.
-3. Choose **Install voice** or continue with text. The default voice pack includes **Cohere Transcribe 2 Nano (Q4_K_M, 14 languages)** (with **Moonshine Medium**, **GigaAM v4**, **Qwen3-ASR**, **Whisper Small (Urdu, Pakistan)** and **Parakeet Ultra** also selectable in **Settings → Voice**) and **Silero VAD** to detect when you start and stop speaking. The installer verifies SHA-256 hashes for models, transcribe.cpp and ONNX Runtime before installing them in `%LOCALAPPDATA%\BUDIVE-Computer\voice-0.6`.
+3. Choose **Install voice** or continue with text. The default voice pack includes **Cohere Transcribe 2 Nano (Q4_K_M, 14 languages)** (with **Moonshine Medium**, **GigaAM v4**, **Qwen3-ASR**, **Whisper Small (Punjabi / Urdu / Hindi / English)** and **Parakeet Ultra** also selectable in **Settings → Voice**) and **Silero VAD** to detect when you start and stop speaking. The installer verifies SHA-256 hashes for models, transcribe.cpp and ONNX Runtime before installing them in `%LOCALAPPDATA%\BUDIVE-Computer\voice-0.6`.
 4. Choose one provider and sign in using its own interface. Onboarding offers Codex and Antigravity. **Settings → Providers** also offers Claude Code, OpenCode and setup guides for other tools. The install buttons use Windows Package Manager and accept its package and source agreements. Windows may ask to approve runtime dependencies. If WinGet is missing, install Microsoft App Installer when prompted, then retry. For direct API access, enter your key in **Model** and select a matching model. Keys are saved in the local configuration file.
 
 For an installer-free option, download **BUDIVE-Portable-x64.zip**, extract the entire archive and launch `budive.exe`. It uses the same per-user Windows AppData settings and model directories as the installed app. Verify the release's **SHA256SUMS-Windows.txt**; voice models and provider credentials are configured separately.
@@ -286,4 +293,4 @@ The following Windows 11 measurements predate 0.2.0 and used Antigravity with Ge
 
 ### Urdu speech recognition
 
-Select **Settings → Voice → Urdu (PK)** and install the model. The multilingual Whisper Small Q5 download is about 185 MiB, plus the speech runtime on a first install. It transcribes locally with the Urdu language tag so speech can appear in Urdu script, for example “آپ کا کیا حال ہے”. Recognition quality and latency depend on the recording and hardware.
+Select **Settings → Voice → Whisper Small → Urdu** and install the model. The multilingual Whisper Small Q5 download is about 185 MiB, plus the speech runtime on a first install. It transcribes locally with the Urdu language tag so speech can appear in Urdu script, for example “آپ کا کیا حال ہے”. Recognition quality and latency depend on the recording and hardware.

@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Context, Result};
+use budive_core::config::WhisperLanguage;
 use libloading::Library;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::path::Path;
@@ -196,9 +197,14 @@ impl SttModelFamily {
     /// Moonshine is English-only and GigaAM detects its two languages itself. Both reject a language tag.
     /// Cohere 2 detects its 14 languages when there is none, and Parakeet Ultra always detects its 25.
     /// Qwen3 accepts one, but with "id" it translates some English speech into Indonesian.
-    fn language(self, cohere_vietnamese: bool) -> Option<&'static CStr> {
+    fn language(self, cohere_vietnamese: bool, whisper_language: WhisperLanguage) -> Option<&'static CStr> {
         match self {
-            Self::WhisperUrdu => Some(c"ur"),
+            Self::WhisperUrdu => Some(match whisper_language {
+                WhisperLanguage::Urdu => c"ur",
+                WhisperLanguage::Punjabi => c"pa",
+                WhisperLanguage::Hindi => c"hi",
+                WhisperLanguage::English => c"en",
+            }),
             Self::CohereTranscribe2 if cohere_vietnamese => Some(c"vi"),
             Self::CohereTranscribe2 | Self::MoonshineStreaming | Self::ParakeetUltra | Self::GigaAm
             | Self::Qwen3Asr => None,
@@ -281,7 +287,7 @@ fn detect_model_family_and_label(model_path: &Path) -> (SttModelFamily, String) 
         let label = if lower.contains("v4") { "GigaAM v4" } else { "GigaAM" };
         (SttModelFamily::GigaAm, label.to_string())
     } else if lower == "whisper-small-q5_k_m" {
-        (SttModelFamily::WhisperUrdu, "Whisper Small (Urdu, Pakistan)".to_string())
+        (SttModelFamily::WhisperUrdu, "Whisper Small (multilingual)".to_string())
     } else if lower.contains("qwen3-asr") {
         (SttModelFamily::Qwen3Asr, "Qwen3-ASR".to_string())
     } else if lower.contains("parakeet-ultra") {
@@ -432,6 +438,7 @@ pub struct TranscribeEngine {
     version: String,
     model_family: SttModelFamily,
     cohere_vietnamese: bool,
+    whisper_language: WhisperLanguage,
     romanian_speech: bool,
     model_label: String,
     fn_status_string: FnStatusString,
@@ -465,6 +472,10 @@ impl TranscribeEngine {
             cfg.use_vulkan,
         )?;
         engine.cohere_vietnamese = cfg.cohere_vietnamese;
+        engine.whisper_language = cfg.whisper_language;
+        if engine.model_family == SttModelFamily::WhisperUrdu {
+            engine.model_label = format!("Whisper Small ({})", cfg.whisper_language.label());
+        }
         engine.romanian_speech = cfg.romanian_speech;
         Ok(engine)
     }
@@ -582,6 +593,7 @@ impl TranscribeEngine {
                 version,
                 model_family,
                 cohere_vietnamese: false,
+                whisper_language: WhisperLanguage::Urdu,
                 romanian_speech: false,
                 model_label,
                 fn_status_string,
@@ -639,7 +651,7 @@ impl TranscribeEngine {
         unsafe {
             let mut run_params = std::mem::zeroed::<TranscribeRunParams>();
             (self.fn_run_params_init)(&mut run_params);
-            if let Some(language) = self.model_family.language(self.cohere_vietnamese) {
+            if let Some(language) = self.model_family.language(self.cohere_vietnamese, self.whisper_language) {
                 run_params.language = language.as_ptr();
             }
             let rc = fn_run(
@@ -678,7 +690,7 @@ impl TranscribeEngine {
         unsafe {
             let mut run_params = std::mem::zeroed::<TranscribeRunParams>();
             (self.fn_run_params_init)(&mut run_params);
-            if let Some(language) = self.model_family.language(self.cohere_vietnamese) {
+            if let Some(language) = self.model_family.language(self.cohere_vietnamese, self.whisper_language) {
                 run_params.language = language.as_ptr();
             }
 
@@ -988,7 +1000,7 @@ mod tests {
     fn qwen3_detects_the_language_and_decodes_short_windows() {
         let qwen = SttModelFamily::Qwen3Asr;
         assert!(qwen.is_windowed());
-        assert_eq!(qwen.language(false), None, "a fixed language makes it translate");
+        assert_eq!(qwen.language(false, WhisperLanguage::Urdu), None, "a fixed language makes it translate");
         assert_eq!(qwen.first_decode_len(), 16_000);
         assert_eq!(qwen.max_window_len(), 128_000);
     }
@@ -1007,8 +1019,13 @@ mod tests {
         let path = Path::new("whisper-small-Q5_K_M.gguf");
         let (family, _) = detect_model_family_and_label(path);
         assert!(family.is_windowed());
-        assert_eq!(family.language(false), Some(c"ur"));
-        assert_eq!(family.language(true), Some(c"ur"));
+        assert_eq!(family.language(false, WhisperLanguage::Urdu), Some(c"ur"));
+        assert_eq!(family.language(true, WhisperLanguage::Urdu), Some(c"ur"));
+        for (language, code) in [(WhisperLanguage::Punjabi, c"pa"), (WhisperLanguage::Hindi, c"hi"), (WhisperLanguage::English, c"en")] {
+            assert_eq!(family.language(false, language), Some(code));
+            assert_eq!(family.language(true, language), Some(code));
+        }
+        assert_eq!(SttModelFamily::CohereTranscribe2.language(false, WhisperLanguage::Punjabi), None);
         assert_eq!(family.first_decode_len(), 16_000);
     }
 
@@ -1029,12 +1046,12 @@ mod tests {
 
     #[test]
     fn vietnamese_only_changes_cohere_source_language() {
-        assert_eq!(SttModelFamily::CohereTranscribe2.language(true), Some(c"vi"));
+        assert_eq!(SttModelFamily::CohereTranscribe2.language(true, WhisperLanguage::Urdu), Some(c"vi"));
         for family in [
             SttModelFamily::MoonshineStreaming, SttModelFamily::GigaAm, SttModelFamily::ParakeetUltra,
             SttModelFamily::Qwen3Asr, SttModelFamily::ParakeetNemotron, SttModelFamily::Generic,
         ] {
-            assert_eq!(family.language(true), family.language(false));
+            assert_eq!(family.language(true, WhisperLanguage::Urdu), family.language(false, WhisperLanguage::Urdu));
         }
     }
 
@@ -1048,7 +1065,7 @@ mod tests {
             (SttModelFamily::ParakeetNemotron, false, Some(c"en")),
             (SttModelFamily::Generic, false, Some(c"en")),
         ] {
-            assert_eq!((family.is_windowed(), family.language(false)), (windowed, language), "{family:?}");
+            assert_eq!((family.is_windowed(), family.language(false, WhisperLanguage::Urdu)), (windowed, language), "{family:?}");
             assert_eq!(family.max_window_len(), 192_000, "{family:?}");
         }
     }

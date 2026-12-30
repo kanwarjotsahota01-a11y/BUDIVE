@@ -264,6 +264,29 @@ impl NotchMode {
     }
 }
 
+/// Source language for the multilingual Whisper Small voice model. Existing profiles stay on Urdu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WhisperLanguage {
+    #[default]
+    Urdu,
+    Punjabi,
+    Hindi,
+    English,
+}
+
+impl WhisperLanguage {
+    pub const ALL: [Self; 4] = [Self::Urdu, Self::Punjabi, Self::Hindi, Self::English];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Urdu => "Urdu",
+            Self::Punjabi => "Punjabi",
+            Self::Hindi => "Hindi",
+            Self::English => "English",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VoiceConfig {
     pub enabled: bool,
@@ -281,6 +304,9 @@ pub struct VoiceConfig {
     /// Pin the source language for Cohere Transcribe 2. Other backends ignore this.
     #[serde(default)]
     pub cohere_vietnamese: bool,
+    /// Explicit language for multilingual Whisper Small; ignored by other models.
+    #[serde(default)]
+    pub whisper_language: WhisperLanguage,
     /// Write what Parakeet Ultra hears with Romanian letters. It picks an alphabet by itself, even Cyrillic.
     #[serde(default)]
     pub romanian_speech: bool,
@@ -375,6 +401,7 @@ impl Default for VoiceConfig {
             transcribe_dll_path,
             stt_model_path,
             cohere_vietnamese: false,
+            whisper_language: WhisperLanguage::Urdu,
             romanian_speech: false,
             vad_model_path,
             steer_word_stride: 3,
@@ -462,7 +489,7 @@ impl SpeechModel {
             Self::Moonshine => "English",
             Self::GigaAm => "Russian + English",
             Self::Qwen3Asr => "Indonesian + English",
-            Self::WhisperUrdu => "Urdu",
+            Self::WhisperUrdu => "Punjabi, Urdu, Hindi, English",
             Self::ParakeetUltra => "Romanian + 24 languages",
         }
     }
@@ -473,7 +500,7 @@ impl SpeechModel {
             Self::Moonshine => "Moonshine Medium (English)",
             Self::GigaAm => "GigaAM v4 (Russian + English)",
             Self::Qwen3Asr => "Qwen3-ASR (Indonesian + English)",
-            Self::WhisperUrdu => "Whisper Small (Urdu)",
+            Self::WhisperUrdu => "Whisper Small (Punjabi / Urdu / Hindi / English)",
             Self::ParakeetUltra => "Parakeet Ultra (Romanian + 24 languages)",
         }
     }
@@ -484,7 +511,7 @@ impl SpeechModel {
             Self::Moonshine => "Moonshine (EN)",
             Self::GigaAm => "GigaAM (RU+EN)",
             Self::Qwen3Asr => "Qwen3 (ID+EN)",
-            Self::WhisperUrdu => "Urdu (PK)",
+            Self::WhisperUrdu => "Whisper multilingual",
             Self::ParakeetUltra => "Parakeet (25 lang)",
         }
     }
@@ -623,6 +650,14 @@ pub struct ByokConfig {
     /// The key has the small limits of Google's free tier, so requests are saved
     #[serde(default)]
     pub gemini_free_key: bool,
+}
+
+impl ByokConfig {
+    /// Only the explicit local Ollama preset is allowed to bypass API-key auth.
+    pub fn is_local_ollama(&self) -> bool {
+        matches!(self.openai_base_url.trim().trim_end_matches('/'),
+            "http://127.0.0.1:11434/v1" | "http://localhost:11434/v1")
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -846,13 +881,14 @@ impl AppConfig {
     /// Sends no request to check the model before a local command, and none for a sentence that is
     /// still being spoken.
     pub fn saves_model_requests(&self) -> bool {
-        self.provider == ProviderKind::GeminiByok && self.api().gemini_free_key
+        (self.provider == ProviderKind::GeminiByok && self.api().gemini_free_key)
+            || (self.provider == ProviderKind::OpenAiByok && self.api().is_local_ollama())
     }
 
     /// The model that takes over single turns of complex or stuck tasks. Empty when there is none.
     pub fn strong_model(&self) -> &str {
         let chosen = self.stuck_escalation_model.trim();
-        if chosen.is_empty() && self.saves_model_requests() && self.model.contains("flash-lite") {
+        if chosen.is_empty() && self.provider == ProviderKind::GeminiByok && self.api().gemini_free_key && self.model.contains("flash-lite") {
             "gemini-helium"
         } else {
             chosen
@@ -1117,6 +1153,36 @@ mod tests {
         assert_eq!(saved["jev_navigation"], true);
         assert_eq!(saved["jev_voice_filter"], false);
         assert!(saved.get("typesafe_api_key").is_none());
+    }
+
+    #[test]
+    fn ollama_is_local_only_and_saves_readiness_requests() {
+        let mut cfg = AppConfig::default();
+        cfg.provider = ProviderKind::OpenAiByok;
+        for endpoint in ["http://127.0.0.1:11434/v1", "http://localhost:11434/v1/"] {
+            cfg.byok.openai_base_url = endpoint.into();
+            assert!(cfg.api().is_local_ollama());
+            assert!(cfg.saves_model_requests());
+        }
+        for endpoint in ["https://api.openai.com/v1", "http://localhost:11434.evil.example/v1",
+            "http://127.0.0.1:11434@evil.example/v1", "http://192.168.1.2:11434/v1"] {
+            cfg.byok.openai_base_url = endpoint.into();
+            assert!(!cfg.api().is_local_ollama());
+            assert!(!cfg.saves_model_requests());
+        }
+    }
+
+    #[test]
+    fn whisper_language_keeps_urdu_for_old_profiles_and_persists_punjabi() {
+        let mut saved = serde_json::to_value(VoiceConfig::default()).unwrap();
+        saved.as_object_mut().unwrap().remove("whisper_language");
+        let mut voice: VoiceConfig = serde_json::from_value(saved).unwrap();
+        assert_eq!(voice.whisper_language, WhisperLanguage::Urdu);
+        voice.whisper_language = WhisperLanguage::Punjabi;
+        let saved = serde_json::to_value(voice).unwrap();
+        assert_eq!(saved["whisper_language"], "punjabi");
+        let loaded: VoiceConfig = serde_json::from_value(saved).unwrap();
+        assert_eq!(loaded.whisper_language, WhisperLanguage::Punjabi);
     }
 
     #[test]

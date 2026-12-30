@@ -9,7 +9,7 @@ pub(super) fn speech_help(model: SpeechModel) -> &'static str {
         SpeechModel::Cohere2Nano => "Recommended main model · 14 languages, runs locally",
         SpeechModel::GigaAm => "Russian + English, runs locally",
         SpeechModel::Qwen3Asr => "Indonesian + English, runs locally",
-        SpeechModel::WhisperUrdu => "Urdu (Pakistan), runs locally",
+        SpeechModel::WhisperUrdu => "Punjabi, Urdu, Hindi or English; runs locally",
         SpeechModel::ParakeetUltra => "Romanian + 24 European languages, runs locally",
         SpeechModel::Moonshine => "Legacy English model (retired — Cohere 2 Nano recommended)",
     }
@@ -27,7 +27,30 @@ pub(super) fn speech_options(s: &CompanionState, k: &Kit, id: &'static str, comp
             .on_press(move |s: &mut CompanionState| s.choose_speech_model(model))
             .build(k).key(format!("speech-{}", model.languages())));
     }
-    choices
+    if s.speech_model == SpeechModel::WhisperUrdu {
+        use budive_core::config::WhisperLanguage;
+        let mut languages = row().w_full().gap(6.).flex_wrap();
+        if compact || s.setup_page.is_some() { languages = languages.justify_center(); }
+        for language in WhisperLanguage::ALL {
+            languages = languages.child(Button::new(language.label())
+                .control_size(ControlSize::Regular)
+                .variant(if s.cfg_snapshot.voice.whisper_language == language { ButtonVariant::Contrast } else { ButtonVariant::Neutral })
+                .disabled(s.installing.is_some())
+                .on_press(move |s: &mut CompanionState| {
+                    s.cfg_snapshot.voice.whisper_language = language;
+                    s.commit_config(true);
+                    if let Some(ref deps) = s.deps {
+                        deps.voice.reload(s.cfg_snapshot.voice.clone());
+                    }
+                })
+                .build(k).key(format!("whisper-language-{}", language.label())));
+        }
+        col().w_full().gap(8.).child(choices)
+            .child(field_label("Whisper speech language (choose Punjabi for Punjabi speech)"))
+            .child(languages)
+    } else {
+        choices
+    }
 }
 
 pub(super) fn welcome(s: &CompanionState, page: usize, k: &Kit, window: (f32, f32)) -> El {

@@ -348,13 +348,22 @@ pub async fn run_byok_turn(
     let raw_text = match kind {
         ProviderKind::FreebuffByok => crate::freebuff::send(byok, req, &[]).await?.0,
         ProviderKind::OpenAiByok => {
-            if byok.openai_api_key.trim().is_empty() {
+            let local = byok.is_local_ollama();
+            let key = if local { "" } else { byok.openai_api_key.trim() };
+            if !local && key.is_empty() {
                 return Err(anyhow!("OpenAI API key is empty — set it in Settings"));
             }
-            let base = if byok.openai_base_url.trim().is_empty() {
-                "https://api.openai.com/v1"
+            let local_http;
+            let (http, base) = if local {
+                crate::byok::local_ollama_model(&req.model)?;
+                local_http = crate::byok::local_ollama_client(Duration::from_secs(60))?;
+                (&local_http, crate::byok::OLLAMA_BASE)
             } else {
-                byok.openai_base_url.trim_end_matches('/')
+                (&http, if byok.openai_base_url.trim().is_empty() {
+                    "https://api.openai.com/v1"
+                } else {
+                    byok.openai_base_url.trim_end_matches('/')
+                })
             };
             let mut user_parts = vec![json!({ "type": "text", "text": req.prompt })];
             for img in &req.images {
@@ -371,12 +380,11 @@ pub async fn run_byok_turn(
                 ],
                 "temperature": 0.1
             });
-            let key = byok.openai_api_key.trim();
             let mut request = http
                 .post(format!("{}/chat/completions", base))
-                .bearer_auth(key)
                 .header("User-Agent", crate::byok::budive_user_agent())
                 .json(&body);
+            if !local { request = request.bearer_auth(key); }
             if crate::byok::is_opencode_gateway(base) {
                 request = request.header("x-opencode-session", format!("ses_{}", uuid::Uuid::new_v4().simple()));
             }
@@ -506,6 +514,19 @@ pub async fn test_byok_connection(
 
     match kind {
         ProviderKind::OpenAiByok => {
+            if byok.is_local_ollama() {
+                crate::byok::local_ollama_model(model)?;
+                let local = crate::byok::local_ollama_client(Duration::from_secs(15))?;
+                let resp = local.get(format!("{}/models", crate::byok::OLLAMA_BASE))
+                    .send().await.context("Ollama is not running. Start Ollama on this PC and pull a local model.")?;
+                let json: Value = crate::byok::ensure_success(resp, "").await?.json().await?;
+                let installed = json.get("data").and_then(|d| d.as_array())
+                    .is_some_and(|items| items.iter().any(|item| item.get("id").and_then(|v| v.as_str()) == Some(model.trim())));
+                if !installed {
+                    return Err(anyhow!("Ollama is running, but {model} is not installed. Run ollama pull {model} in PowerShell, then test again."));
+                }
+                return Ok(format!("Connected locally · {model} · {}ms (no API key)", started.elapsed().as_millis()));
+            }
             let key = byok.openai_api_key.trim();
             if key.is_empty() {
                 return Err(anyhow!("Enter an OpenAI API key first"));

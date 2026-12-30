@@ -965,6 +965,13 @@ mod tests {
     }
 
     #[test]
+    fn punjabi_stop_and_hold_are_local() {
+        assert_eq!(classify_speech_signal("ਰੁਕੋ ਜੀ।"), SteerSignal::Stop);
+        assert_eq!(classify_speech_signal("ruko"), SteerSignal::Stop);
+        assert_eq!(classify_speech_signal("ਇੱਕ ਮਿੰਟ ਰੁਕੋ"), SteerSignal::Hold);
+    }
+
+    #[test]
     fn indonesian_stop_phrases_follow_the_same_policy() {
         for (text, signal) in [
             ("Berhenti.", SteerSignal::Stop),

@@ -226,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "budive-agent"
-version = "5.0.0"
+version = "5.0.1"
 dependencies = [
  "anyhow",
  "budive-core",
@@ -250,7 +250,7 @@ dependencies = [
 
 [[package]]
 name = "budive-app"
-version = "5.0.0"
+version = "5.0.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -291,7 +291,7 @@ dependencies = [
 
 [[package]]
 name = "budive-core"
-version = "5.0.0"
+version = "5.0.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -306,7 +306,7 @@ dependencies = [
 
 [[package]]
 name = "budive-cursor"
-version = "5.0.0"
+version = "5.0.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "budive-providers"
-version = "5.0.0"
+version = "5.0.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -357,7 +357,7 @@ dependencies = [
 
 [[package]]
 name = "budive-uia"
-version = "5.0.0"
+version = "5.0.1"
 dependencies = [
  "anyhow",
  "budive-core",
@@ -380,7 +380,7 @@ dependencies = [
 
 [[package]]
 name = "budive-voice"
-version = "5.0.0"
+version = "5.0.1"
 dependencies = [
  "anyhow",
  "block2",

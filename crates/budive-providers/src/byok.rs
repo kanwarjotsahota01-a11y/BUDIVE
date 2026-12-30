@@ -5,6 +5,23 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+pub(crate) const OLLAMA_BASE: &str = "http://127.0.0.1:11434/v1";
+
+pub(crate) fn local_ollama_model(model: &str) -> Result<()> {
+    let lower = model.trim().to_ascii_lowercase();
+    if lower.is_empty() || lower.ends_with(":cloud") || lower.ends_with("-cloud") {
+        return Err(anyhow!("Choose an installed local Ollama model, such as qwen2.5vl:3b (not a cloud model)"));
+    }
+    Ok(())
+}
+
+pub(crate) fn local_ollama_client(idle: Duration) -> Result<reqwest::Client> {
+    // A local-only request must never go through a proxy or follow redirects to another host.
+    Ok(reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(5)).read_timeout(idle)
+        .pool_idle_timeout(Duration::from_secs(90)).build()?)
+}
 use tokio::sync::{mpsc, Mutex, Notify};
 
 const MAX_BYOK_HISTORY_TURNS: usize = 10;
@@ -39,6 +56,7 @@ pub(crate) fn budive_user_agent() -> String {
 /// Anthropic, and Gemini REST APIs.
 pub struct WarmByokClient {
     http: reqwest::Client,
+    local_http: Option<reqwest::Client>,
     sessions: Arc<Mutex<HashMap<ProviderKind, ByokSession>>>,
     cancel_notify: Arc<Notify>,
     /// Gemini models that refused a request, and when to ask them again.
@@ -111,6 +129,7 @@ impl WarmByokClient {
             .unwrap_or_else(|_| reqwest::Client::new());
         Self {
             http,
+            local_http: local_ollama_client(idle).ok(),
             sessions: Arc::new(Mutex::new(HashMap::new())),
             cancel_notify: Arc::new(Notify::new()),
             resting: Default::default(),
@@ -257,14 +276,20 @@ impl WarmByokClient {
         session_id: &str,
         delta_tx: Option<&mpsc::UnboundedSender<TurnDelta>>,
     ) -> Result<(String, String)> {
-        let key = byok.openai_api_key.trim();
-        if key.is_empty() {
+        let local = byok.is_local_ollama();
+        let key = if local { "" } else { byok.openai_api_key.trim() };
+        if !local && key.is_empty() {
             return Err(anyhow!("OpenAI API key is empty — set it in Settings"));
         }
-        let base = if byok.openai_base_url.trim().is_empty() {
-            "https://api.openai.com/v1"
+        let (http, base) = if local {
+            local_ollama_model(&req.model)?;
+            (self.local_http.as_ref().ok_or_else(|| anyhow!("Could not initialize local Ollama client"))?, OLLAMA_BASE)
         } else {
-            byok.openai_base_url.trim_end_matches('/')
+            (&self.http, if byok.openai_base_url.trim().is_empty() {
+                "https://api.openai.com/v1"
+            } else {
+                byok.openai_base_url.trim_end_matches('/')
+            })
         };
 
         let mut messages: Vec<Value> = Vec::with_capacity(history.len() * 2 + 2);
@@ -309,12 +334,11 @@ impl WarmByokClient {
             }
         }
 
-        let mut request = self
-            .http
+        let mut request = http
             .post(format!("{}/chat/completions", base))
-            .bearer_auth(key)
             .header("User-Agent", budive_user_agent())
             .json(&body);
+        if !local { request = request.bearer_auth(key); }
         if is_opencode_gateway(base) {
             request = request.header("x-opencode-session", session_id);
         }
@@ -984,6 +1008,15 @@ mod tests {
                 new_session: true,
             },
         )
+    }
+
+    #[test]
+    fn local_ollama_rejects_explicit_cloud_models() {
+        assert!(local_ollama_model("qwen2.5vl:3b").is_ok());
+        assert!(local_ollama_model("gemma3:4b").is_ok());
+        for model in ["", "deepseek-v3.1:671b-cloud", "gpt-oss:120b-cloud", "model:cloud"] {
+            assert!(local_ollama_model(model).is_err());
+        }
     }
 
     #[tokio::test]
