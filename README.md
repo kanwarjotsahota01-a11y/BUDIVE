@@ -294,3 +294,11 @@ The following Windows 11 measurements predate 0.2.0 and used Antigravity with Ge
 ### Urdu speech recognition
 
 Select **Settings → Voice → Whisper Small → Urdu** and install the model. The multilingual Whisper Small Q5 download is about 185 MiB, plus the speech runtime on a first install. It transcribes locally with the Urdu language tag so speech can appear in Urdu script, for example “آپ کا کیا حال ہے”. Recognition quality and latency depend on the recording and hardware.
+
+## Windows full local PC setup (v5.0.2)
+
+Download **BUDIVE-Full-PC-Setup.exe** from Releases, exit any existing BUDIVE tray process, run the installer and enter Y. It installs the per-user app, official Ollama and the local Qwen2.5-VL 3B vision model; it verifies and installs the multilingual Whisper speech pack and selects Punjabi. A separate local account preserves existing cloud accounts. Internet and several GB disk space are needed for the first download; local inference has no hosted API quota, but performance depends on hardware. No paid cloud subscription is included.
+
+When BUDIVE is running say **BUDIVE, Calculator kholo** (or **ਬੁਡਾਈਵ, ਕੈਲਕੁਲੇਟਰ ਖੋਲ੍ਹੋ**). Only addressed final utterances start tasks. Say Stop or press Escape to cancel; move the mouse to take over. Review prompts remain enabled. To mute/disable listening use the existing mic toggle. The app can inspect the active window and capture the primary screen for requested tasks; it does not automatically scan/save every display continuously.
+
+Portable users can run `budive.exe pc-setup --always-listen --mouse-control --launch`. With BUDIVE closed, `budive.exe pc-check --mic --screen` checks the local model/runtime, microphone level and screen capture. An actual voice/vision task is still needed to verify understanding and control on your PC.

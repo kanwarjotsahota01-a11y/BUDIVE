@@ -427,6 +427,7 @@ fn run_with_config(
                 &mut selected_device,
                 cfg.raw_microphone,
                 cfg.contextual_correction,
+                cfg!(windows) && cfg.addressed_commands_only,
                 corrector,
                 &speaker_verifier,
                 speech_guard,
@@ -706,6 +707,7 @@ fn run_continuous_listening(
     selected_device: &mut Option<String>,
     raw_microphone: bool,
     contextual_correction: bool,
+    addressed_commands_only: bool,
     corrector: &ContextSpeechCorrector,
     speaker_verifier: &SpeakerVerifier,
     speech_guard: &SpeechFeedbackGuard,
@@ -908,7 +910,8 @@ fn run_continuous_listening(
                     { ui.write().partial_transcript = last_partial.clone(); }
 
                     let confirming = confirm_intercept.load(Ordering::Relaxed);
-                    let stop = !confirming && is_immediate_stop(&last_partial);
+                    let stop = !confirming && (is_immediate_stop(&last_partial)
+                        || (addressed_commands_only && addressed_payload(&last_partial).is_some_and(|p| is_immediate_stop(&p))));
                     let blocked = confirming || stop || speech_guard.is_likely_self_echo(&last_partial, false)
                         || speech_epoch != hub.cancel_epoch();
                     #[cfg(target_os = "linux")]
@@ -924,7 +927,7 @@ fn run_continuous_listening(
                         last_voiced_ms,
                     });
                     #[cfg(not(target_os = "linux"))]
-                    let steering = !blocked;
+                    let steering = !blocked && !addressed_commands_only;
 
                     // While the confirmation card is waiting for a spoken Yes/No, route speech
                     // exclusively to the confirm prompt without launching a separate agent task.
@@ -1077,6 +1080,12 @@ fn run_continuous_listening(
                 } else {
                     final_text.trim().to_string()
                 };
+
+                // Never start a task from incidental or provisional speech in addressed mode.
+                let chosen_raw = if addressed_commands_only && !confirm_intercept.load(Ordering::Relaxed)
+                    && !is_cancel_command(&chosen_raw) {
+                    addressed_payload(&chosen_raw).unwrap_or_default()
+                } else { chosen_raw };
 
                 // A task can end while the final decode is still running.
                 // An aside heard during that task must not become a new goal.
@@ -1428,7 +1437,26 @@ fn wait_for_a_possible_correction_but_stop_immediately() {
     assert!(!is_immediate_stop("Han sagde stop"));
 }
 
+fn addressed_payload(text: &str) -> Option<String> {
+    use crate::steerer::{classify_dormant_wake, DormantWakeDecision};
+    for alias in ["budive", "ਬੁਡਾਈਵ", "ਬੂਡਾਈਵ", "ਬੁਡਿਵ", "ਡਾਈਵ"] {
+        if let DormantWakeDecision::Direct { command } = classify_dormant_wake(text, alias) {
+            return Some(command);
+        }
+    }
+    None
+}
+
+#[test]
+fn addressed_mode_requires_direct_address() {
+    assert_eq!(addressed_payload("BUDIVE, open Calculator").as_deref(), Some("open Calculator"));
+    assert!(addressed_payload("ਬੁਡਾਈਵ, ਕੈਲਕੁਲੇਟਰ ਖੋਲ੍ਹੋ").is_some());
+    assert!(addressed_payload("talk about BUDIVE").is_none());
+    assert!(addressed_payload("BUDIVE").is_none());
+}
+
 fn is_cancel_command(text: &str) -> bool {
+    if budive_core::punjabi::interpret(text).as_deref() == Some("stop") { return true; }
     let clean: String = text
         .chars()
         .filter(|c| c.is_alphanumeric() || c.is_whitespace())

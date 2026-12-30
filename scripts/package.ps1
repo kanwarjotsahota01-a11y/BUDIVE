@@ -16,6 +16,7 @@ try {
     $releaseDir = Join-Path $PWD 'target\release'
     $app = Join-Path $releaseDir 'budive.exe'
     $setup = Join-Path $releaseDir 'BUDIVE-Setup.exe'
+    $fullSetup = Join-Path $releaseDir 'BUDIVE-Full-PC-Setup.exe'
     $portable = Join-Path $releaseDir 'BUDIVE-Portable-x64.zip'
 
     # Verify the compiled Windows PE machine field (AMD64/x64).
@@ -33,7 +34,11 @@ try {
     }
 
     Copy-Item -LiteralPath $app -Destination $setup -Force
+    Copy-Item -LiteralPath $app -Destination $fullSetup -Force
     $version = Get-BudiveVersion $app
+    if ((Get-BudiveVersion $fullSetup) -ne $version) { throw 'Full PC setup version mismatch' }
+    & $fullSetup pc-setup --help
+    if ($LASTEXITCODE -ne 0) { throw 'Full PC setup CLI smoke test failed' }
     if ((Get-BudiveVersion $setup) -ne $version) { throw 'Installer version mismatch' }
 
     $stage = Join-Path $temp 'portable'
@@ -47,6 +52,8 @@ BUDIVE $version - Windows x64 portable (no installer required)
 1. Extract the entire ZIP to a folder you control.
 2. Quit any running BUDIVE instance, including its tray icon.
 3. Open budive.exe and follow the welcome screen.
+For automatic local setup, close BUDIVE and run: budive.exe pc-setup --always-listen --mouse-control --launch
+Local model, mic and screen check: budive.exe pc-check --mic --screen
 
 Provider sign-in and optional voice/AI model downloads are configured in the app.
 The ZIP does not contain models, credentials, or user data.
@@ -72,7 +79,7 @@ Source and documentation: https://github.com/kanwarjotsahota01-a11y/BUDIVE
 
     $licenses = (Get-Content -LiteralPath 'LICENSE' -Raw) + [Environment]::NewLine + 'Embedded Inter fonts:' + [Environment]::NewLine + (Get-Content -LiteralPath 'assets/fonts/Inter-LICENSE.txt' -Raw)
     Set-Content -LiteralPath (Join-Path $releaseDir 'BUDIVE-LICENSES.txt') -Value $licenses -Encoding utf8
-    $files = @('BUDIVE-Setup.exe', 'BUDIVE-Portable-x64.zip', 'BUDIVE-LICENSES.txt')
+    $files = @('BUDIVE-Setup.exe', 'BUDIVE-Full-PC-Setup.exe', 'BUDIVE-Portable-x64.zip', 'BUDIVE-LICENSES.txt')
     $sums = foreach ($name in $files) {
         $hash = (Get-FileHash -LiteralPath (Join-Path $releaseDir $name) -Algorithm SHA256).Hash.ToLowerInvariant()
         "$hash  $name"

@@ -293,6 +293,9 @@ pub struct VoiceConfig {
     /// Auto-start always-on mic on app launch (pressing Alt+Shift+Space always toggles always-on mic ON/OFF)
     #[serde(default = "default_false")]
     pub always_listening: bool,
+    /// Require a direct BUDIVE address for continuous Windows voice commands.
+    #[serde(default)]
+    pub addressed_commands_only: bool,
     /// Preferred microphone device name (`None` = system default input device)
     #[serde(default)]
     pub input_device: Option<String>,
@@ -396,6 +399,7 @@ impl Default for VoiceConfig {
         Self {
             enabled: true,
             always_listening: false,
+            addressed_commands_only: false,
             input_device: None,
             raw_microphone: false,
             transcribe_dll_path,

@@ -2,6 +2,8 @@ mod app_control;
 mod dependencies;
 mod updates;
 mod package;
+#[cfg(windows)]
+mod pc_setup;
 mod art;
 mod confirm;
 mod connect;
@@ -47,6 +49,20 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Configure free local vision AI and Punjabi speech on this Windows PC.
+    #[cfg(windows)]
+    PcSetup {
+        #[arg(long)] install: bool,
+        #[arg(long)] always_listen: bool,
+        #[arg(long)] mouse_control: bool,
+        #[arg(long)] launch: bool,
+    },
+    /// Check local model, voice runtime and optionally microphone/screen capture.
+    #[cfg(windows)]
+    PcCheck {
+        #[arg(long)] mic: bool,
+        #[arg(long)] screen: bool,
+    },
     /// Control the running companion from a Linux desktop shortcut
     #[cfg(target_os = "linux")]
     Control {
@@ -225,6 +241,15 @@ fn main() -> Result<()> {
     #[cfg(windows)]
     if cli.command.is_none() {
         let path = std::env::current_exe()?;
+        if pc_setup::is_full_setup(&path) {
+            let result = (|| -> Result<()> {
+                if !pc_setup::confirm()? { return Ok(()); }
+                let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+                rt.block_on(pc_setup::run(true, true, true, true))
+            })();
+            if let Err(e) = &result { package::report_error(e); }
+            return result;
+        }
         if package::is_setup(&path) {
             let result = package::setup(&path, true);
             if let Err(e) = &result { package::report_error(e); }
@@ -247,6 +272,11 @@ fn main() -> Result<()> {
     match cli.command.unwrap_or(Commands::Gui { background: false }) {
         #[cfg(target_os = "linux")]
         Commands::Control { action } => notch::control(&action),
+        #[cfg(windows)]
+        Commands::PcSetup { install, always_listen, mouse_control, launch } =>
+            rt.block_on(pc_setup::run(install, always_listen, mouse_control, launch)),
+        #[cfg(windows)]
+        Commands::PcCheck { mic, screen } => rt.block_on(pc_setup::check(mic, screen)),
         Commands::Gui { background } => run_gui(rt, background),
         Commands::Run {
             goal,

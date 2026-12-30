@@ -36,6 +36,7 @@ jobs:
           if-no-files-found: error
           path: |
             target/release/BUDIVE-Setup.exe
+            target/release/BUDIVE-Full-PC-Setup.exe
             target/release/BUDIVE-Portable-x64.zip
             target/release/BUDIVE-LICENSES.txt
             target/release/SHA256SUMS-Windows.txt
@@ -59,13 +60,13 @@ jobs:
           if ($tag -notmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid tag' }
           $verified = @{}
           foreach ($line in (Get-Content -LiteralPath SHA256SUMS-Windows.txt)) {
-            if ($line -notmatch '^([a-fA-F0-9]{64})  (BUDIVE-Setup\.exe|BUDIVE-Portable-x64\.zip|BUDIVE-LICENSES\.txt)$') { throw 'Invalid checksum manifest' }
+            if ($line -notmatch '^([a-fA-F0-9]{64})  (BUDIVE-Setup\.exe|BUDIVE-Full-PC-Setup\.exe|BUDIVE-Portable-x64\.zip|BUDIVE-LICENSES\.txt)$') { throw 'Invalid checksum manifest' }
             $expected = $Matches[1]
             $file = $Matches[2]
             if ($verified.ContainsKey($file)) { throw "Duplicate checksum: $file" }
             if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) { throw "Checksum mismatch: $file" }
             $verified[$file] = $true
           }
-          if ($verified.Count -ne 3) { throw 'Incomplete checksum manifest' }
-          gh release create $tag ./BUDIVE-Setup.exe ./BUDIVE-Portable-x64.zip ./SHA256SUMS-Windows.txt ./BUDIVE-LICENSES.txt --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "BUDIVE $tag" --generate-notes
+          if ($verified.Count -ne 4) { throw 'Incomplete checksum manifest' }
+          gh release create $tag ./BUDIVE-Setup.exe ./BUDIVE-Full-PC-Setup.exe ./BUDIVE-Portable-x64.zip ./SHA256SUMS-Windows.txt ./BUDIVE-LICENSES.txt --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "BUDIVE $tag" --generate-notes
           if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed' }

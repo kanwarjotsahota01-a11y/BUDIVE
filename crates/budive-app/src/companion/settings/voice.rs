@@ -132,6 +132,20 @@ pub(super) fn voice_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                 },
                 k,
             ))
+            .children(cfg!(windows).then(|| toggle_row(
+                "Address BUDIVE before a command",
+                "Say BUDIVE, then your command. Stop still cancels immediately.",
+                s.cfg_snapshot.voice.addressed_commands_only,
+                "sw-addressed-commands",
+                |s: &mut CompanionState| {
+                    s.cfg_snapshot.voice.addressed_commands_only = !s.cfg_snapshot.voice.addressed_commands_only;
+                    s.commit_config(true);
+                    if let Some(ref deps) = s.deps {
+                        deps.voice.reload(s.cfg_snapshot.voice.clone());
+                    }
+                },
+                k,
+            )))
             .child(
                 line()
                     .child(
