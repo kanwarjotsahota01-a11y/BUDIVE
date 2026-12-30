@@ -60,8 +60,7 @@ fn configure_profile(cfg: &mut AppConfig, always_listen: bool, mouse_control: bo
     cfg.ultra_fast_mode = false;
     cfg.local_reflex_enabled = false;
     cfg.onejev_enabled = false;
-    cfg.jev_voice_filter = false;
-    cfg.jev_navigation = false;
+    // Jev voice/navigation options are Linux-only and absent on Windows.
     cfg.realtime_mode = false;
     cfg.speculative_thought_nav = false;
     cfg.streaming_execution = true;
