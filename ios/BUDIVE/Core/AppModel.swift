@@ -1,12 +1,6 @@
 import Foundation
 import Observation
 
-enum Mode: String, CaseIterable, Identifiable {
-    case pc, chat
-    var id: String { rawValue }
-    var title: String { self == .pc ? "My PC" : "AI Chat" }
-}
-
 struct Entry: Identifiable, Codable, Equatable {
     enum Kind: String, Codable { case user, reply, step, error }
     var id = UUID()
@@ -16,215 +10,154 @@ struct Entry: Identifiable, Codable, Equatable {
 
 @MainActor @Observable
 final class AppModel {
-    var mode: Mode = .pc
-    private(set) var pcLog: [Entry] = []
-    private(set) var chatLog: [Entry] = []
+    private(set) var log: [Entry] = []
     private(set) var isWorking = false
-    private(set) var pc: PCAddress?
+    private(set) var hasKey = false
+    /// The free models this key can use. Empty until Google has been asked.
+    private(set) var models: [String] = []
 
-    var provider: AIProvider { didSet { defaults.set(provider.rawValue, forKey: "provider"); loadProvider() } }
-    private(set) var apiKey = ""
-    private(set) var model = ""
+    /// Empty means BUDIVE picks.
+    var chosenModel: String { didSet { defaults.set(chosenModel, forKey: "geminiModel") } }
     var language: String { didSet { defaults.set(language, forKey: "language") } }
     var speaksReplies: Bool { didSet { defaults.set(speaksReplies, forKey: "speaksReplies"); if !speaksReplies { voiceOut.stop() } } }
 
     let voice = VoiceInput()
+    @ObservationIgnored private var key = ""
     @ObservationIgnored private let voiceOut = VoiceOutput()
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var workID = UUID()
 
     init() {
-        provider = AIProvider(rawValue: defaults.string(forKey: "provider") ?? "") ?? .apple
+        chosenModel = defaults.string(forKey: "geminiModel") ?? ""
         language = defaults.string(forKey: "language") ?? ""
         speaksReplies = defaults.bool(forKey: "speaksReplies")
-        pc = Keychain.read("pc").flatMap { try? JSONDecoder().decode(PCAddress.self, from: $0) }
-        chatLog = (try? JSONDecoder().decode([Entry].self, from: Data(contentsOf: Self.chatFile))) ?? []
-        loadProvider()
+        key = Keychain.string(Self.keyName)
+        hasKey = !key.isEmpty
+        log = (try? JSONDecoder().decode([Entry].self, from: Data(contentsOf: Self.chatFile))) ?? []
+        // Version 1.0.0 could store a PC connection, which is no longer used.
+        Keychain.write("pc", nil)
         #if DEBUG
         loadPreviewIfAsked()
         #endif
     }
 
-    var log: [Entry] { mode == .pc ? pcLog : chatLog }
+    // MARK: Key
 
-    // MARK: Settings
-
-    private func loadProvider() {
-        apiKey = Keychain.string("key." + provider.rawValue)
-        model = defaults.string(forKey: "model." + provider.rawValue) ?? ""
-    }
-
-    /// Returns false when iOS refuses to store the key.
-    func saveKey(_ key: String) -> Bool {
-        let clean = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard Keychain.write("key." + provider.rawValue, Data(clean.utf8)) else { return false }
-        apiKey = clean
-        if clean.isEmpty { chooseModel("") }
-        return true
-    }
-
-    func chooseModel(_ name: String) {
-        model = name
-        defaults.set(name, forKey: "model." + provider.rawValue)
-    }
-
-    func connect(address: String, code: String) async throws {
-        let candidate = try PCAddress(address: address, code: code)
-        _ = try await PCClient(address: candidate).call("desktop_status", [:])
-        guard Keychain.write("pc", try JSONEncoder().encode(candidate)) else {
-            throw PCError.server("iOS couldn't save the connection. Unlock your iPhone and try again.")
+    /// Checks the key with Google before keeping it.
+    func saveKey(_ raw: String) async throws {
+        let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let found = try await Gemini(key: clean).models()
+        guard Keychain.write(Self.keyName, Data(clean.utf8)) else {
+            throw AIError.http(0, "iOS couldn't save the key. Unlock your iPhone and try again.")
         }
-        pc = candidate
+        key = clean
+        models = found
+        hasKey = true
     }
 
-    func forgetPC() {
+    func removeKey() {
         stop()
-        Keychain.write("pc", nil)
-        pc = nil
+        Keychain.write(Self.keyName, nil)
+        key = ""
+        models = []
+        chosenModel = ""
+        hasKey = false
+    }
+
+    func loadModels() async throws {
+        guard hasKey, models.isEmpty else { return }
+        models = try await Gemini(key: key).models()
     }
 
     // MARK: Talking
 
     func send(_ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty, !isWorking else { return }
         voiceOut.stop()
-        let mode = mode
-        add(.user, text, to: mode)
-        if mode == .pc, case .stop = CommandParser.parse(text) { return stop() }
-        guard !isWorking else { return add(.error, "I'm still working. Tap Stop first.", to: mode) }
+        add(.user, text)
         isWorking = true
         let id = UUID()
         workID = id
         work = Task {
             do {
-                let answer = mode == .pc ? try await runOnPC(text) : try await chat()
+                let answer = try await ask()
                 try Task.checkCancellation()
-                add(.reply, answer, to: mode)
+                add(.reply, answer)
                 if speaksReplies { voiceOut.speak(answer, language: language) }
             } catch {
                 // A stopped task reports itself in `stop()`.
-                if !Task.isCancelled, !(error is CancellationError) {
-                    add(.error, error.localizedDescription, to: mode)
-                }
+                if !Task.isCancelled, !(error is CancellationError) { add(.error, error.localizedDescription) }
             }
             if workID == id { isWorking = false }
         }
     }
 
-    func perform(_ action: PCAction) {
-        guard !isWorking else { return }
-        guard let pc else { return add(.error, PCError.notPaired.localizedDescription, to: .pc) }
-        Task {
-            do {
-                add(.step, action.label, to: .pc)
-                _ = try await PCClient(address: pc).act(action)
-            } catch { add(.error, error.localizedDescription, to: .pc) }
-        }
-    }
-
-    /// Stops this phone's task and tells the PC to let go of the mouse and keyboard.
     func stop() {
         voice.stop(send: false)
         voiceOut.stop()
-        let wasWorking = isWorking
+        guard isWorking else { return }
         work?.cancel()
         workID = UUID()
         isWorking = false
-        guard mode == .pc, let pc else {
-            if wasWorking { add(.step, "Stopped", to: mode) }
-            return
-        }
-        Task {
-            do {
-                try await PCClient(address: pc).stop()
-                add(.step, "Stopped", to: .pc)
-            } catch {
-                add(.error, "Couldn't tell your PC to stop. Press Esc on the PC. \(error.localizedDescription)", to: .pc)
-            }
-        }
+        add(.step, "Stopped")
     }
 
     func clear() {
-        if mode == .pc { pcLog = [] } else { chatLog = []; saveChat() }
+        voiceOut.stop()
+        log = []
+        save()
     }
 
-    private func runOnPC(_ text: String) async throws -> String {
-        guard let pc else { throw PCError.notPaired }
-        let client = PCClient(address: pc)
-        switch CommandParser.parse(text) {
-        case .act(let action):
-            add(.step, action.label, to: .pc)
-            let result = try await client.act(action)
-            return result.components(separatedBy: "\n").first ?? "Done"
-        case .observe:
-            return try await client.observe()
-        case .stop, nil:
-            return try await Planner(pc: client, model: try textModel()).run(task: text) { [weak self] step in
-                self?.add(.step, step, to: .pc)
-            }
-        }
-    }
-
-    private func chat() async throws -> String {
-        let turns = chatLog.filter { $0.kind == .user || $0.kind == .reply }.suffix(20)
+    private func ask() async throws -> String {
+        guard hasKey else { throw AIError.noKey }
+        let turns = log.filter { $0.kind == .user || $0.kind == .reply }.suffix(20)
             .map { ChatTurn($0.kind == .user ? .user : .assistant, $0.text) }
-        // Some services refuse a conversation that opens with the assistant.
-        let opening = turns.drop { $0.role == .assistant }
-        return try await textModel().reply(system: Self.chatInstructions, turns: Array(opening))
+        try await loadModels()
+        let order = Self.order(chosen: chosenModel, available: models)
+        return try await Gemini(key: key).reply(system: Self.instructions, turns: Self.opening(turns), models: order)
     }
 
-    private func textModel() throws -> TextModel {
-        if provider == .apple {
-            if let problem = AppleModel.problem { throw AIError.unavailable(problem) }
-            return AppleModel()
-        }
-        guard !apiKey.isEmpty else { throw AIError.noKey }
-        guard !model.isEmpty else { throw AIError.noModel }
-        return CloudModel(provider: provider, key: apiKey, model: model)
+    static func order(chosen: String, available: [String]) -> [String] {
+        available.contains(chosen) ? [chosen] + available.filter { $0 != chosen } : available
     }
 
-    private static let chatInstructions = """
+    /// A conversation has to open with the user.
+    static func opening(_ turns: [ChatTurn]) -> [ChatTurn] { Array(turns.drop { $0.role == .assistant }) }
+
+    private static let instructions = """
     You are BUDIVE, a friendly assistant on the user's iPhone. Answer in the language the user writes in, \
-    including Punjabi and Hindi in Roman letters. Keep answers short and clear. In this chat you cannot control \
-    the phone or PC. If the user asks for that, tell them to switch to the My PC tab. Say so when you are not sure.
+    including Punjabi and Hindi in Roman letters. Keep answers short and clear, in plain text without Markdown. \
+    You can only chat: you can't open apps, control devices or look things up live. Say so when you are not sure.
     """
 
-    private func add(_ kind: Entry.Kind, _ text: String, to mode: Mode) {
-        let entry = Entry(kind: kind, text: text)
-        if mode == .pc {
-            pcLog = Array((pcLog + [entry]).suffix(200))
-        } else {
-            chatLog = Array((chatLog + [entry]).suffix(200))
-            saveChat()
-        }
+    private func add(_ kind: Entry.Kind, _ text: String) {
+        log = Array((log + [Entry(kind: kind, text: text)]).suffix(200))
+        save()
     }
 
+    private static let keyName = "key.gemini"
     private static var chatFile: URL { URL.applicationSupportDirectory.appending(path: "chat.json") }
-    private func saveChat() {
+    private func save() {
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
-        try? JSONEncoder().encode(chatLog).write(to: Self.chatFile, options: [.atomic, .completeFileProtection])
+        try? JSONEncoder().encode(log).write(to: Self.chatFile, options: [.atomic, .completeFileProtection])
     }
 
     #if DEBUG
     private(set) var previewSettings = false
-    /// Sample content for screenshots made by the build: `-preview pc|chat|settings`.
+    /// Sample content for screenshots made by the build: `-preview setup|home|chat|settings`.
     private func loadPreviewIfAsked() {
         guard let screen = defaults.string(forKey: "preview") else { return }
         previewSettings = screen == "settings"
-        mode = screen == "chat" ? .chat : .pc
-        pc = screen == "empty" ? nil : try? PCAddress(address: "192.168.1.20", code: "ABCDEFGH23456789")
-        if screen == "pc" {
-            pcLog = [Entry(kind: .user, text: "YouTube kholo"), Entry(kind: .step, text: "Opening YouTube"),
-                     Entry(kind: .reply, text: "Opened youtube.com"), Entry(kind: .user, text: "Search Punjabi songs and play the first one"),
-                     Entry(kind: .step, text: "Searching for Punjabi songs"), Entry(kind: .step, text: "Opening the first video"),
-                     Entry(kind: .reply, text: "The first video is playing on your PC.")]
-        }
-        if screen == "chat" {
-            chatLog = [Entry(kind: .user, text: "Sat sri akal! Tu ki kar sakda?"),
-                       Entry(kind: .reply, text: "Sat sri akal! Main tere sawaalan de jawab de sakda haan, likhan vich madad kar sakda haan, te ideas de sakda haan.")]
-        }
+        hasKey = screen != "setup"
+        models = hasKey ? Gemini.freeModels : []
+        log = screen != "chat" ? [] : [
+            Entry(kind: .user, text: "Sat sri akal! Tu ki kar sakda?"),
+            Entry(kind: .reply, text: "Sat sri akal! Main tere sawaalan de jawab de sakda haan, likhan vich madad kar sakda haan, te ideas de sakda haan."),
+            Entry(kind: .user, text: "Give me 3 titles for my GTA stream"),
+            Entry(kind: .reply, text: "1. Los Santos Chaos: LIVE\n2. 5 Stars, Zero Regrets\n3. Can I Survive One Hour in GTA?"),
+        ]
     }
     #endif
 }

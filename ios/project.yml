@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: "1"
     DEAD_CODE_STRIPPING: YES
 targets:
@@ -31,8 +31,7 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.productivity
-        NSLocalNetworkUsageDescription: BUDIVE connects to your own PC on your network so you can control it from this iPhone.
-        NSMicrophoneUsageDescription: BUDIVE listens while the mic button is on, so you can speak commands and questions.
+        NSMicrophoneUsageDescription: BUDIVE listens while the mic button is on, so you can speak your questions.
         NSSpeechRecognitionUsageDescription: BUDIVE turns your speech into text. Apple may process the audio when your language is not available on this device.
         UILaunchScreen:
           UIColorName: LaunchBackground

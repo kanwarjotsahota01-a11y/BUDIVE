@@ -39,17 +39,6 @@ jobs:
           BUNDLE_ID: ${{ secrets.BUNDLE_ID || secrets.IOS_BUNDLE_ID || secrets.APP_BUNDLE_ID || secrets.APP_IDENTIFIER || vars.BUNDLE_ID }}
         run: python ios/ci/appstore.py check
 
-  pc:
-    name: Check the PC side
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - name: Pair with the released BUDIVE for Windows
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./ios/ci/check-pc.ps1
-
   test:
     name: Build and test
     runs-on: macos-26
@@ -82,7 +71,7 @@ jobs:
           xcrun simctl bootstatus "$PHONE" -b > /dev/null
           xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryLevel 100 || true
           xcrun simctl install "$PHONE" build/test/Build/Products/Debug-iphonesimulator/BUDIVE.app
-          for screen in empty pc chat settings; do
+          for screen in setup home chat settings; do
             xcrun simctl terminate "$PHONE" com.hxppy.budive 2> /dev/null || true
             xcrun simctl launch "$PHONE" com.hxppy.budive -preview $screen > /dev/null
             sleep 6

@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// Keys and the PC code stay in this device's Keychain. They never sync and never go into backups of other devices.
+/// The Gemini key stays in this device's Keychain. It never syncs to other devices.
 enum Keychain {
     private static let service = "BUDIVE"
 

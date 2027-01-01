@@ -7,19 +7,16 @@ struct HomeView: View {
     @FocusState private var typing: Bool
 
     var body: some View {
-        @Bindable var model = model
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("Mode", selection: $model.mode) {
-                    ForEach(Mode.allCases) { Text($0.title).tag($0) }
+            Group {
+                if model.hasKey {
+                    VStack(spacing: 0) {
+                        Conversation { draft = $0; typing = true }
+                        composer
+                    }
+                } else {
+                    KeySetup()
                 }
-                .pickerStyle(.segmented)
-                .disabled(model.voice.isListening)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                Conversation(pick: { draft = $0; typing = true }, openSettings: { showsSettings = true })
-                if model.mode == .pc, model.pc != nil { QuickActions() }
-                composer
             }
             .background(Color.ink)
             .navigationTitle("BUDIVE")
@@ -55,7 +52,7 @@ struct HomeView: View {
                 .font(.callout)
             }
             HStack(alignment: .bottom, spacing: 10) {
-                TextField(model.mode == .pc ? "Tell your PC what to do" : "Ask anything", text: $draft, axis: .vertical)
+                TextField("Ask anything", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .focused($typing)
                     .padding(.horizontal, 16)
@@ -109,13 +106,12 @@ private struct RoundButton: View {
 private struct Conversation: View {
     @Environment(AppModel.self) private var model
     let pick: (String) -> Void
-    let openSettings: () -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 if model.log.isEmpty {
-                    Welcome(pick: pick, openSettings: openSettings).padding(.top, 40)
+                    Welcome(pick: pick).padding(.top, 40)
                 } else {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(model.log) { EntryRow(entry: $0).id($0.id) }
@@ -154,7 +150,7 @@ private struct EntryRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.trailing, 32)
         case .step:
-            Label(entry.text, systemImage: "cursorarrow.rays")
+            Label(entry.text, systemImage: "stop.circle")
                 .font(.subheadline).foregroundStyle(Color.brandLight)
         case .error:
             Label(entry.text, systemImage: "exclamationmark.triangle.fill")
@@ -164,35 +160,21 @@ private struct EntryRow: View {
 }
 
 private struct Welcome: View {
-    @Environment(AppModel.self) private var model
     let pick: (String) -> Void
-    let openSettings: () -> Void
-
-    private var examples: [String] {
-        model.mode == .pc
-            ? ["YouTube kholo", "Open Calculator", "Search Punjabi songs on YouTube", "What's on my screen?"]
-            : ["Write a title for my gaming stream", "Explain this like I'm new to it: ", "Translate to Punjabi: "]
-    }
+    private let examples = ["Write a title for my gaming stream", "Explain this like I'm new to it: ", "Translate to Punjabi: "]
 
     var body: some View {
         VStack(spacing: 18) {
             Image("Logo").resizable().scaledToFit().frame(height: 96).accessibilityHidden(true)
-            if model.mode == .pc, model.pc == nil {
-                Text("Connect your PC").font(.title2.bold())
-                Text("Run BUDIVE-Phone.bat on your PC, then enter the address and code it shows.")
-                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                Button("Connect", action: openSettings).buttonStyle(.borderedProminent).controlSize(.large)
-            } else {
-                Text(model.mode == .pc ? "What should your PC do?" : "What do you want to know?").font(.title2.bold())
-                VStack(spacing: 10) {
-                    ForEach(examples, id: \.self) { example in
-                        Button { pick(example) } label: {
-                            Text(example).frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 16).padding(.vertical, 13)
-                                .background(Color.panel, in: .rect(cornerRadius: 14))
-                        }
-                        .foregroundStyle(.primary)
+            Text("What do you want to know?").font(.title2.bold())
+            VStack(spacing: 10) {
+                ForEach(examples, id: \.self) { example in
+                    Button { pick(example) } label: {
+                        Text(example).frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16).padding(.vertical, 13)
+                            .background(Color.panel, in: .rect(cornerRadius: 14))
                     }
+                    .foregroundStyle(.primary)
                 }
             }
         }
@@ -200,34 +182,49 @@ private struct Welcome: View {
     }
 }
 
-private struct QuickActions: View {
+/// First screen: get a free key from Google, paste it, done.
+private struct KeySetup: View {
     @Environment(AppModel.self) private var model
-
-    private let actions: [(icon: String, action: PCAction)] = [
-        ("playpause.fill", PCAction("hotkey", ["keys": "playpause"], label: "Play / pause")),
-        ("speaker.minus.fill", PCAction("hotkey", ["keys": "volume_down"], label: "Volume down")),
-        ("speaker.plus.fill", PCAction("hotkey", ["keys": "volume_up"], label: "Volume up")),
-        ("arrow.up", PCAction("scroll", ["direction": "up", "amount": 5], label: "Scroll up")),
-        ("arrow.down", PCAction("scroll", ["direction": "down", "amount": 5], label: "Scroll down")),
-    ]
+    @State private var key = ""
+    @State private var busy = false
+    @State private var problem: String?
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(actions, id: \.icon) { item in
-                Button { model.perform(item.action) } label: {
-                    Image(systemName: item.icon).frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color.panel, in: .rect(cornerRadius: 12))
+        ScrollView {
+            VStack(spacing: 18) {
+                Image("Logo").resizable().scaledToFit().frame(height: 96).accessibilityHidden(true)
+                Text("Chat with free Gemini").font(.title2.bold())
+                Text("Get a free key from Google, then paste it here. You only do this once.")
+                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Link(destination: Gemini.keyPage) {
+                    Label("1. Get free key", systemImage: "key.fill").frame(maxWidth: .infinity)
                 }
-                .accessibilityLabel(item.action.label)
-                .disabled(model.isWorking)
+                .buttonStyle(.bordered).controlSize(.large)
+                SecureField("2. Paste your key here", text: $key)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .padding(.horizontal, 16).padding(.vertical, 14)
+                    .background(Color.panel, in: .rect(cornerRadius: 14))
+                Button { start() } label: {
+                    Group { if busy { ProgressView() } else { Text("Agree and start") } }.frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .disabled(busy || key.isEmpty)
+                if let problem { Text(problem).font(.callout).foregroundStyle(.orange).multilineTextAlignment(.center) }
+                Text("Your messages go to Google to get answers. On the free plan, Google may use them to improve its products, so don't send private information. Your key stays on this iPhone.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
-            Button { model.stop() } label: {
-                Image(systemName: "hand.raised.fill").frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Color.red.opacity(0.22), in: .rect(cornerRadius: 12)).foregroundStyle(.red)
-            }
-            .accessibilityLabel("Stop everything on the PC")
+            .padding(.horizontal, 24)
+            .padding(.vertical, 40)
         }
-        .padding(.horizontal)
-        .padding(.top, 8)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func start() {
+        busy = true
+        problem = nil
+        Task {
+            do { try await model.saveKey(key); key = "" } catch { problem = error.localizedDescription }
+            busy = false
+        }
     }
 }
