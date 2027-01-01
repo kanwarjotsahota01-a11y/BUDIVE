@@ -87,6 +87,9 @@ jobs:
             xcrun simctl launch "$PHONE" com.hxppy.budive -preview $screen > /dev/null
             sleep 6
             xcrun simctl io "$PHONE" screenshot "shots/$screen.png" > /dev/null
+            # A small copy in the log, for reviewing without downloading the artifact.
+            sips -Z 900 -s format jpeg -s formatOptions 55 "shots/$screen.png" --out small.jpg > /dev/null
+            base64 -i small.jpg | fold -w 3000 | sed "s/^/SHOT:$screen:/"
           done
       - uses: actions/upload-artifact@v4
         if: always()
